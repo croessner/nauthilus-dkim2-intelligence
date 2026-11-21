@@ -79,6 +79,26 @@ What changed on the wire:
 The plugin output (`assessed_chain`, `smtp_peer`, `assessment_complete`) is
 unchanged.
 
+### dkim2 DNS-03 releases (`dkim2d` v0.4.x)
+
+`dkim2d` v0.4.0 moved its DNS baseline to `draft-ietf-dkim-dkim2-dns-03`; the
+deployable releases are v0.4.1 and later (v0.4.0 failed its image scan), and
+the mailstack runs v0.4.2. These releases keep the Draft-09 wire contract of
+this plugin unchanged, so plugin 0.4.0 needs no new artifact, checksum or
+Policy change:
+
+- `resource.dkim2.draft`, the projection binding and the 21 hop fields are
+  unchanged. The Draft-09 producer fixtures and the binding golden in
+  `projection/testdata` are byte-identical to the files at the dkim2 tag
+  `v0.4.2`.
+- The stricter DNS-03 checks only change which messages verify: a key record
+  whose `p=` lost its Base64 padding gives `invalid_key`, and a malformed
+  Domain Policy Record `f=` gives `domain_policy_invalid`. Both reasons are
+  `PERMERROR` and were already part of the closed vocabulary; a projection
+  still exists only for verification `PASS`.
+- The mailstack Rspamd adapter rotates its retry authority generation with
+  the daemon. That value never reaches the plugin.
+
 ### Required production configuration changes
 
 None for the Policy document: the reference

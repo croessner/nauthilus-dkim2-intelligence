@@ -32,6 +32,8 @@ import (
 // algorithm added to the hop and both bindings taken from the producer's own
 // TestPolicyE2ETwoHopProjectionBinding lock (verifierProjectionBinding and
 // verifierBoundHopBinding), which it passes including VerifierProjection.Valid().
+// The three verbatim copies and the binding golden are byte-identical at the
+// dkim2 tag v0.4.2 (DNS-03 baseline), which keeps the Draft-09 wire contract.
 //
 // The dkim2d-*.draft08.json responses are the genuine Draft-08 producer
 // projections of the previous plugin release (dkim2 a73b2628). They and the
