@@ -13,11 +13,11 @@ import (
 	pluginapi "github.com/croessner/nauthilus/v4/pluginapi/v1"
 )
 
-func TestVerifierProjectionAcceptsCurrentScopeWithoutHistoryEvaluation(t *testing.T) {
+func TestVerifierProjectionRejectsCurrentScopeWithoutHistoryEvaluation(t *testing.T) {
 	request := asCurrentProjection(t, testDecisionRequest(t, "192.0.2.25"))
 
-	if _, err := Decode(request); err != nil {
-		t.Fatalf("Decode() error = %v for valid current projection", err)
+	if _, err := Decode(request); err == nil {
+		t.Fatal("accepted current projection without complete history")
 	}
 }
 

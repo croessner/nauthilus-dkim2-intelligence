@@ -33,7 +33,7 @@ const (
 	replayReplayed          = "replayed"
 
 	ProjectionSchema         = "dkim2.verifier-projection.v1"
-	DraftVersion             = "draft-ietf-dkim-dkim2-spec-09"
+	DraftVersion             = "draft-ietf-dkim-dkim2-spec-11"
 	maximumHops              = 128
 	FactProjectionSchema     = "resource.dkim2.projection_schema"
 	factDraft                = "resource.dkim2.draft"
@@ -83,7 +83,7 @@ const (
 // ExactTarget identifies the single verifier composition checkpoint.
 var ExactTarget = pluginapi.DecisionTargetSelector{Namespace: "dkim2", Action: "accept-message-instance"}
 
-var projectionScopes = []string{ScopeCurrent, scopeChain}
+var projectionScopes = []string{scopeChain}
 
 var historicalContentStates = []string{StateNotEvaluated, stateComplete, statePartial}
 
@@ -351,10 +351,10 @@ func validateAggregateFacts(facts map[string]pluginapi.DecisionFactView) error {
 		return err
 	}
 
-	// dkim2d reports the policy reason none only for the Draft-09 NONE state, which
-	// never carries a verifier projection, so a projection with it is incoherent.
-	if localPolicyReason == reasonNone {
-		return fmt.Errorf("local policy reason none is reserved for the projection-less Draft-09 NONE state")
+	// NONE and LOCALPASS never carry a fully verified projection. Testing
+	// mode can replace the primary reason, so do not require protocol_pass.
+	if localPolicyReason == reasonNone || localPolicyReason == "protocol_localpass" {
+		return fmt.Errorf("local policy reason is incompatible with a verified chain")
 	}
 
 	return validateReasonCoherence(facts)
@@ -533,35 +533,12 @@ func validateAggregateCoherence(projection Projection) error {
 	return nil
 }
 
-// validateProjectionMode correlates aggregate evaluation states with the requested history scope.
+// validateProjectionMode requires a fully evaluated Draft-11 chain.
 func validateProjectionMode(projection Projection) error {
-	switch projection.Scope {
-	case ScopeCurrent:
-		return validateCurrentProjectionMode(projection)
-	case scopeChain:
-		return validateChainProjectionMode(projection)
-	default:
-		return fmt.Errorf("unsupported projection scope")
-	}
-}
-
-// validateCurrentProjectionMode enforces the single-hop non-historical PASS envelope.
-func validateCurrentProjectionMode(projection Projection) error {
-	if len(projection.Chain) != 1 {
-		return fmt.Errorf("current scope requires exactly one record")
+	if projection.Scope != scopeChain {
+		return fmt.Errorf("only chain scope can carry a verifier projection")
 	}
 
-	if projection.HistoricalContent != StateNotEvaluated ||
-		projection.HistoricalSignatures != StateNotEvaluated ||
-		projection.CustodyStructure != custodyNotPresent {
-		return fmt.Errorf("current scope requires non-evaluated history and absent custody")
-	}
-
-	return nil
-}
-
-// validateChainProjectionMode enforces complete historical and aggregate evaluation.
-func validateChainProjectionMode(projection Projection) error {
 	if projection.HistoricalContent != stateComplete || projection.HistoricalSignatures != stateComplete {
 		return fmt.Errorf("chain scope requires complete history aggregates")
 	}
@@ -602,10 +579,6 @@ func (s custodyTransitionSummary) terminalPlacementValid() bool {
 
 // validateCustodyStructure correlates aggregate custody with authenticated transition records.
 func validateCustodyStructure(projection Projection) error {
-	if projection.Scope == ScopeCurrent {
-		return nil
-	}
-
 	summary := summarizeCustodyTransitions(projection.Chain)
 
 	if !summary.terminalPlacementValid() {
@@ -1210,10 +1183,8 @@ func AllowedChangeClass(value string) bool {
 	return value == "body.rewrite" || value == "header.rewrite"
 }
 
-// signatureAlgorithms is the closed v1 hop algorithm vocabulary of the dkim2d
-// OpenAPI VerifierHop.signature_algorithms enum. Draft-08 Section 3.4 added pure
-// ML-DSA-44 (mldsa44), unchanged in Draft-09; the removed Draft-07 composite mldsa44-ed25519-sha512 is unknown.
-var signatureAlgorithms = []string{"ed25519-sha256", "ed25519-sha512", "mldsa44", "rsa-sha256", "rsa-sha512"}
+// signatureAlgorithms lists the four Draft-11 signing algorithms admitted on verified hops.
+var signatureAlgorithms = []string{"ed25519-sha256", "mldsa44", "nistp384-sha384", "rsa-sha256"}
 
 // allowedSignatureAlgorithm reports the v1 authenticated algorithm vocabulary.
 func allowedSignatureAlgorithm(value string) bool {

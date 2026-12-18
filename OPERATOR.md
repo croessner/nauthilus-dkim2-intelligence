@@ -40,7 +40,28 @@ If a core image still bundles its own copy at the same path, the mount
 replaces it; the checksum and signer pin make sure the intended artifact is
 loaded. Never relax `verification_policy: signature_required` to proceed.
 
-## DKIM2 Draft-09 contract (plugin 0.4.0)
+## DKIM2 Draft-11 contract (plugin 0.5.0)
+
+Deploy with the Draft-11 adapter and daemon as a single verifier change.
+Only a fully verified PASS chain can supply authenticated reputation facts.
+LOCALPASS, NONE and older draft bindings cannot supply these facts. Confirm
+P-384 and pure ML-DSA-44 producer bindings before enabling signing. Rebuild
+against the exact host source, Go toolchain, flags and PGO profile for each
+environment. Restore the matching adapter, daemon and plugin on rollback.
+
+For the e632234 host, use the following build overrides after verifying
+all target pods share the expected image and plugin mount. The Makefile
+defaults describe the older v4.0.2 builder. An ABI check of a dirty tree
+is local validation only. Repeat the build on a clean reviewed commit.
+
+```sh
+export CORE_REF=e632234e0a8905d2be7eb8da97d6cbc4fbca899d
+export GO_VERSION=1.27.5 GOEXPERIMENT=runtimesecret GO_TAGS=netgo
+make test vet
+make build
+```
+
+## Historical DKIM2 Draft-09 contract (plugin 0.4.0)
 
 The plugin implements `draft-ietf-dkim-dkim2-spec-09` only. It must be rolled
 out in the same maintenance window as the mailstack Draft-09 Rspamd DKIM2

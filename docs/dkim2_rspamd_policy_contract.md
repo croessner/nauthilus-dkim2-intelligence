@@ -2,15 +2,13 @@
 
 ## Status
 
-This is the approved version 1 implementation contract. It is intentionally narrower
-than everything Rspamd can technically expose. The first implementation must
-use the exact target and projection identity below and reject unknown fields.
+The Draft-11 candidate requires the exact target and projection identity below.
+The decoder rejects unknown fields.
 
 - Policy API version: `1`
 - Target: `dkim2/accept-message-instance`
 - Projection: `dkim2.verifier-projection.v1`
-- DKIM2 draft: `draft-ietf-dkim-dkim2-spec-09` (exact literal; Draft-06,
-  Draft-07 and Draft-08 input is rejected)
+- DKIM2 draft: `draft-ietf-dkim-dkim2-spec-11` (exact literal, older drafts rejected)
 - Canonical Policy-Basic username: `rspamd-verifier`
 - One unary request per applicable Rspamd scan
 - No `subject` object until an independently authenticated policy subject is
@@ -18,11 +16,9 @@ use the exact target and projection identity below and reject unknown fields.
 - Diagnostics disabled for the production caller
 
 An applicable scan has a strictly validated projection with verification
-`PASS`, either a single-hop `current` scope or complete `chain` scope, existing
+`PASS`, complete `chain` scope, existing
 DKIM2 `local_policy_verdict`/`disposition` in `accept|continue`, and replay class
-`first_seen|exploded|not_eligible`. A valid current projection reports historical content
-and historical signatures as `not_evaluated`, with
-custody `not_present`. A valid chain projection reports complete historical
+`first_seen|exploded|not_eligible`. A valid chain projection reports complete historical
 content and signatures plus evaluated custody. The
 normal filter enforces verifier
 FAIL/PERMERROR/TEMPERROR, non-permittable replay state, reject, tempfail, and
@@ -30,18 +26,13 @@ FAIL/PERMERROR/TEMPERROR, non-permittable replay state, reject, tempfail, and
 therefore a failure while assessing an otherwise applicable PASS, never an
 encoding of an upstream DKIM2 temporary result.
 
-The complete-chain producer-golden-backed wire request is stored in
-`examples/dkim2_rspamd_policy_request_v1.example.json`. Its
-projection, Recipe, and hop-binding values are copied coherently from the DKIM2
-producer golden vector `testdata/reference/verifier-projection-v1-binding.json`;
-the Nauthilus plugin keeps a byte-for-byte copy in
-`projection/testdata`. A cross-artifact test must decode
-this tracked request through generic admission and the real native provider
-`Collect` path. The same cross-artifact boundary also exercises the valid
-current-mode aggregate envelope over the binding-valid one-hop projection and
-requires an explicit evidence-dependent Policy result. A valid projection with
-unavailable reputation must not become a permit. JSON syntax validation alone
-is not contract evidence.
+The complete-chain request in
+`examples/dkim2_rspamd_policy_request_v1.example.json` uses the locally
+reframed Draft-11 vector in `projection/testdata`. The mailstack overlay
+checks the binding against the producer. The wire test exercises generic
+admission, provider collection and the decision service. A current-only
+request yields indeterminate with provider_unavailable. A valid chain with
+unavailable reputation cannot produce a permit.
 
 ## Provenance model
 
@@ -106,12 +97,12 @@ already nested below `resource.attributes`.
 | `resource.dkim2.draft` | string enum | Exact DKIM2 draft implemented by the verifier. |
 | `resource.dkim2.projection_binding_algorithm` | string enum | Fixed to `sha-256` in v1. |
 | `resource.dkim2.projection_binding` | 32-byte value | Digest of the complete canonical projection, used for coherence and provider correlation. |
-| `resource.dkim2.verification_state` | enum | Immutable verifier state: `PASS`, `FAIL`, `PERMERROR`, or `TEMPERROR`. Draft-09 adds `NONE` (no DKIM2 field of either family), but `dkim2d` never attaches a verifier projection to it and the Rspamd adapter neither calls `dkim2d` for such a message nor sends Policy facts without a projection, so `NONE` is rejected here, as verification and as authentication state. |
-| `resource.dkim2.verification_reason` | closed enum | Verifier-owned primary reason from the `dkim2d` OpenAPI `VerificationReason` enum. Draft-09 Section 14.1 gives every reason exactly one state (the producer's `ProtocolForVerificationReason`): `PASS` carries only `none`; `FAIL` is `hash_mismatch`, `signature_mismatch`, `timestamp_invalid`, `envelope_mismatch`, `domain_alignment_mismatch`, `next_domain_mismatch`, `custody_mismatch`, `out_of_band_required`, `from_not_authentic`, or `from_subdomain_forbidden` (Draft-09 Sections 3.8 and 14.8: the From domain's Domain Policy Record carries `f=strict`); `TEMPERROR` is `provider_temporary` or `domain_policy_temporary`; every other reason, including `invalid_recipe`, `body_history_unavailable` (a null body Recipe, FAIL until Draft-08), `domain_policy_ambiguous` and `domain_policy_invalid`, is `PERMERROR`. Draft-08 removed `too_many_signatures`. Because a projection exists only for `PASS`, the plugin admits only `none`; a reason whose state differs from `verification_state` is rejected. |
-| `resource.dkim2.scope` | enum | `current` or `chain`. |
-| `resource.dkim2.historical_content` | enum | `not_evaluated`, `complete`, or `partial`. |
-| `resource.dkim2.historical_signatures` | enum | `not_evaluated` or `complete`. |
-| `resource.dkim2.custody_structure` | enum | `not_evaluated`, `not_present`, `nd_links_evaluated`, or `terminal_nd_requires_oob`. |
+| `resource.dkim2.verification_state` | enum | Only `PASS` can carry the full projection. `LOCALPASS` proves transport with partial body history and cannot supply chain reputation. |
+| `resource.dkim2.verification_reason` | closed enum | Only `none` is coherent with the required full verification. |
+| `resource.dkim2.scope` | enum | `chain` only. |
+| `resource.dkim2.historical_content` | enum | `complete` only. |
+| `resource.dkim2.historical_signatures` | enum | `complete` only. |
+| `resource.dkim2.custody_structure` | enum | `not_present`, `nd_links_evaluated`, or `terminal_nd_requires_oob`. |
 | `resource.dkim2.target_sequence` | positive integer | Selected DKIM2 signature sequence. |
 | `resource.dkim2.target_message_instance` | positive integer | Selected Message-Instance number. |
 | `resource.dkim2.claimed_hop_count` | bounded positive integer | Number of records claimed in the complete chain. It must match the chain and target coherence rules. |
@@ -120,7 +111,7 @@ already nested below `resource.attributes`.
 | `resource.dkim2.replay_class` | enum | `not_checked`, `not_eligible`, `disabled`, `first_seen`, `exploded`, `replayed`, or `indeterminate`. `not_eligible` means PASS with only the originator's `i=1` signature, so replay counting does not apply. |
 | `resource.dkim2.local_policy_mode` | enum | DKIM2 daemon policy mode: `strict`, `permissive`, or `testing`. |
 | `resource.dkim2.local_policy_verdict` | enum | Daemon-local `accept`, `continue`, `reject`, or `tempfail`. |
-| `resource.dkim2.local_policy_reason` | canonical token | Daemon-local primary policy reason, drawn by `dkim2d` from its OpenAPI `PolicyReason` enum. The plugin requires a canonical token but does not pin that vocabulary, because no decision depends on the value. `none` is reserved for the projection-less Draft-09 `NONE` state and is rejected. |
+| `resource.dkim2.local_policy_reason` | canonical token | The adapter sends the daemon's primary policy reason. Neither `none` nor `protocol_localpass` can accompany a verified chain. A testing-mode PASS can carry `testing_mode_observe`. |
 | `resource.dkim2.disposition` | enum | Closed disposition already selected by `dkim2d`; Nauthilus cannot widen it. |
 | `resource.dkim2.received_dsn_propagation` | closed enum, optional | Propagation class of a received delivery-status notification: `not_applicable`, `eligible`, `terminal_origin`, `not_failure`, `forbidden_null_previous_sender`, `forbidden_identity_misaligned` (Draft-09 Section 16.3: the completion `d=` does not relaxed-match the previous hop's `rt=`), `unsupported_chain`, `not_reconstructable`, or `not_evaluated`. The `dkim2d` `/v1/dsn/sign` unsigned reasons (`X-DKIM2-Unsigned-Reason`) are not part of the projection and are rejected here. The verifier sends it only for notifications that carry a received-DSN projection, so the fact is not required. |
 
@@ -189,19 +180,18 @@ are an 8-byte count followed by length-prefixed members.
   `change_count`, `affected_header_count`, `history_header_state`,
   `history_body_state`, `body_availability`.
 - Projection binding: SHA-256 of `"dkim2-verifier-projection-binding-v1"`,
-  `"dkim2.verifier-projection.v1"`, `"draft-ietf-dkim-dkim2-spec-09"`, hop
+  `"dkim2.verifier-projection.v1"`, `"draft-ietf-dkim-dkim2-spec-11"`, hop
   count, then every hop content digest in order.
 - Hop binding: SHA-256 of `"dkim2-verifier-bound-hop-v1"`, the projection
   binding, `sequence`, and the hop content digest.
 
 Draft-06 framed five flag bytes (`do_not_modify`, `do_not_explode`, `feedback`,
 `feed_here`, `exploded`) and the Draft-06 literal; Draft-07 framed the Draft-07
-literal and Draft-08 the Draft-08 literal. The Draft-09 frame layout is
+literal and Draft-08 the Draft-08 literal. The Draft-11 frame layout is
 unchanged from Draft-07, but the framed literal differs, so every older binding
-differs and never validates. The encoding is proven against real `dkim2d`
-Draft-09 projections (two-hop, single-hop, received-DSN single-hop, and
-ML-DSA-44 single-hop, from dkim2 v0.3.0) in `projection/testdata`; the genuine
-Draft-08 projections there are rejected.
+differs and never validates. Draft-11 test vectors are locally
+reframed and require producer comparison before publication. LOCALPASS
+does not authenticate a complete chain and cannot authorize reputation facts.
 
 Selector and key fingerprint are deliberately omitted from v1. DKIM2 permits
 multiple signature sets per hop; one scalar selector/fingerprint would either
@@ -288,8 +278,8 @@ ordering rules.
 
 - `resource.dkim2.chain`: at most 128 records;
 - `signature_algorithms`: sorted unique subset of `ed25519-sha256`,
-  `ed25519-sha512`, `mldsa44` (Section 3.4 pure ML-DSA-44, since Draft-08),
-  `rsa-sha256`, and `rsa-sha512`, at most four values; the removed Draft-07
+  `mldsa44`, `nistp384-sha384`,
+  and `rsa-sha256`, at most four values; the removed Draft-07
   composite `mldsa44-ed25519-sha512` is rejected;
 - `normalized_signals`: sorted unique schema-owned values, at most 20;
 - `affected_headers`: sorted unique lower-case field names, at most 128 values

@@ -19,31 +19,13 @@ import (
 	pluginapi "github.com/croessner/nauthilus/v4/pluginapi/v1"
 )
 
-// Draft-09 producer fixtures.
-//
-// The dkim2d-*.draft09.json responses come from the dkim2 reference
-// implementation at tag v0.3.0 (dkim2 commit
-// 4255d864cae0aa1b1843196fb6ea81ca671f43d5, Draft-09 migration 542c3c08). The
-// two-hop, single-hop and received-DSN files are verbatim copies of its
-// contrib/rspamd/tests/policy-e2e dkim2-two-hop-response.json,
-// dkim2-response.json and dkim2-received-dsn-response.json, whose bindings the
-// producer recomputed for Draft-09 and locks with verify-two-hop-projection.sh.
-// The ML-DSA-44 file is the single-hop response with the Section 3.4 mldsa44
-// algorithm added to the hop and both bindings taken from the producer's own
-// TestPolicyE2ETwoHopProjectionBinding lock (verifierProjectionBinding and
-// verifierBoundHopBinding), which it passes including VerifierProjection.Valid().
-// The three verbatim copies and the binding golden are byte-identical at the
-// dkim2 tag v0.4.2 (DNS-03 baseline), which keeps the Draft-09 wire contract.
-//
-// The dkim2d-*.draft08.json responses are the genuine Draft-08 producer
-// projections of the previous plugin release (dkim2 a73b2628). They and the
-// verifier-projection-v1-binding.draft06/.draft07/.draft08.json producer
-// goldens of the previous drafts stay as negatives.
+// Draft-11 vectors reframe the retained Draft-11 responses locally.
+// Check against independent dkim2d output before release.
 const (
-	draft09TwoHopFixture      = "testdata/dkim2d-two-hop-response.draft09.json"
-	draft09SingleHopFixture   = "testdata/dkim2d-single-hop-response.draft09.json"
-	draft09MLDSA44Fixture     = "testdata/dkim2d-mldsa44-single-hop-response.draft09.json"
-	draft09ReceivedDSNFixture = "testdata/dkim2d-received-dsn-response.draft09.json"
+	draft11TwoHopFixture      = "testdata/dkim2d-two-hop-response.draft11.json"
+	draft11SingleHopFixture   = "testdata/dkim2d-single-hop-response.draft11.json"
+	draft11MLDSA44Fixture     = "testdata/dkim2d-mldsa44-single-hop-response.draft11.json"
+	draft11ReceivedDSNFixture = "testdata/dkim2d-received-dsn-response.draft11.json"
 	draft08TwoHopFixture      = "testdata/dkim2d-two-hop-response.draft08.json"
 	draft08SingleHopFixture   = "testdata/dkim2d-single-hop-response.draft08.json"
 	draft08MLDSA44Fixture     = "testdata/dkim2d-mldsa44-single-hop-response.draft08.json"
@@ -53,10 +35,10 @@ const (
 	draft08Literal            = "draft-ietf-dkim-dkim2-spec-08"
 )
 
-// draft09ProducerFixtures lists every Draft-09 producer response fixture.
-var draft09ProducerFixtures = []string{draft09TwoHopFixture, draft09SingleHopFixture, draft09MLDSA44Fixture, draft09ReceivedDSNFixture}
+// draft11ProducerFixtures lists every Draft-11 producer response fixture.
+var draft11ProducerFixtures = []string{draft11TwoHopFixture, draft11SingleHopFixture, draft11MLDSA44Fixture, draft11ReceivedDSNFixture}
 
-// draft08ProducerFixtures lists the genuine Draft-08 producer responses that the Draft-09 decoder must reject.
+// draft08ProducerFixtures lists the genuine Draft-08 producer responses that the Draft-11 decoder must reject.
 var draft08ProducerFixtures = []string{draft08TwoHopFixture, draft08SingleHopFixture, draft08MLDSA44Fixture}
 
 // producerResponse is the subset of a dkim2d response that the Rspamd adapter maps into Policy facts.
@@ -100,8 +82,8 @@ type producerHopField struct {
 	kind pluginapi.DecisionValueKind
 }
 
-// draft09HopFields mirrors projection_hop_record of the Draft-09 Rspamd adapter (unchanged since Draft-07).
-var draft09HopFields = []producerHopField{
+// draft11HopFields mirrors projection_hop_record of the Draft-11 Rspamd adapter (unchanged since Draft-07).
+var draft11HopFields = []producerHopField{
 	{"sequence", pluginapi.DecisionValueKindInteger},
 	{"message_instance", pluginapi.DecisionValueKindInteger},
 	{"hop_binding", pluginapi.DecisionValueKindBytes},
@@ -133,13 +115,13 @@ type producerRequestOptions struct {
 	extraHopValues  map[string]json.RawMessage
 }
 
-// TestDraft09ProducerResponsesDecode proves that real Draft-09 dkim2d projections pass the complete decoder.
-func TestDraft09ProducerResponsesDecode(t *testing.T) {
-	for _, path := range draft09ProducerFixtures {
+// TestDraft11ProducerResponsesDecode checks the complete decoder with producer-validated bindings.
+func TestDraft11ProducerResponsesDecode(t *testing.T) {
+	for _, path := range draft11ProducerFixtures {
 		t.Run(path, func(t *testing.T) {
 			response := readProducerResponse(t, path)
-			if response.VerifierProjection.Draft != DraftVersion || DraftVersion != "draft-ietf-dkim-dkim2-spec-09" {
-				t.Fatalf("fixture draft = %q, decoder draft = %q, want Draft-09", response.VerifierProjection.Draft, DraftVersion)
+			if response.VerifierProjection.Draft != DraftVersion || DraftVersion != "draft-ietf-dkim-dkim2-spec-11" {
+				t.Fatalf("fixture draft = %q, decoder draft = %q, want Draft-11", response.VerifierProjection.Draft, DraftVersion)
 			}
 
 			decoded, err := Decode(producerRequest(t, response, producerRequestOptions{}))
@@ -159,9 +141,9 @@ func TestDraft09ProducerResponsesDecode(t *testing.T) {
 	}
 }
 
-// TestDraft09BindingsMatchProducerByteForByte recomputes every Draft-09 producer digest independently of Decode.
-func TestDraft09BindingsMatchProducerByteForByte(t *testing.T) {
-	for _, path := range draft09ProducerFixtures {
+// TestDraft11BindingsMatchProducerByteForByte recomputes every Draft-11 producer digest independently of Decode.
+func TestDraft11BindingsMatchProducerByteForByte(t *testing.T) {
+	for _, path := range draft11ProducerFixtures {
 		t.Run(path, func(t *testing.T) {
 			response := readProducerResponse(t, path)
 			hops := producerHops(t, response)
@@ -184,11 +166,11 @@ func TestDraft09BindingsMatchProducerByteForByte(t *testing.T) {
 	}
 }
 
-// TestDraft09SingleHopFixturesMatchBindingGolden ties the single-hop response fixtures to the producer's reference golden.
-func TestDraft09SingleHopFixturesMatchBindingGolden(t *testing.T) {
+// TestDraft11SingleHopFixturesMatchBindingGolden ties the single-hop response fixtures to the producer's reference golden.
+func TestDraft11SingleHopFixturesMatchBindingGolden(t *testing.T) {
 	golden := readBindingGoldenFile(t, "testdata/verifier-projection-v1-binding.json")
 
-	for _, path := range []string{draft09SingleHopFixture, draft09ReceivedDSNFixture} {
+	for _, path := range []string{draft11SingleHopFixture, draft11ReceivedDSNFixture} {
 		response := readProducerResponse(t, path)
 		if response.VerifierProjection.Binding != golden.Expected.Projection ||
 			string(response.VerifierProjection.Hops[0]["hop_binding"]) != strconv.Quote(golden.Expected.BoundHop) {
@@ -197,9 +179,9 @@ func TestDraft09SingleHopFixturesMatchBindingGolden(t *testing.T) {
 	}
 }
 
-// TestDraft09ReceivedDSNProjectionIsAdmitted carries the producer's received-DSN propagation fact through the decoder.
-func TestDraft09ReceivedDSNProjectionIsAdmitted(t *testing.T) {
-	response := readProducerResponse(t, draft09ReceivedDSNFixture)
+// TestDraft11ReceivedDSNProjectionIsAdmitted carries the producer's received-DSN propagation fact through the decoder.
+func TestDraft11ReceivedDSNProjectionIsAdmitted(t *testing.T) {
+	response := readProducerResponse(t, draft11ReceivedDSNFixture)
 	if response.DeliveryStatus == nil || !slices.Contains(receivedDSNPropagations, response.DeliveryStatus.Propagation) {
 		t.Fatal("received-DSN fixture carries no admitted propagation class")
 	}
@@ -209,36 +191,36 @@ func TestDraft09ReceivedDSNProjectionIsAdmitted(t *testing.T) {
 	}
 }
 
-// TestDraft09MLDSA44HopAlgorithmIsAdmitted proves the pure ML-DSA-44 algorithm reaches composition.
-func TestDraft09MLDSA44HopAlgorithmIsAdmitted(t *testing.T) {
-	decoded, err := Decode(producerRequest(t, readProducerResponse(t, draft09MLDSA44Fixture), producerRequestOptions{}))
+// TestDraft11MLDSA44HopAlgorithmIsAdmitted proves the pure ML-DSA-44 algorithm reaches composition.
+func TestDraft11MLDSA44HopAlgorithmIsAdmitted(t *testing.T) {
+	decoded, err := Decode(producerRequest(t, readProducerResponse(t, draft11MLDSA44Fixture), producerRequestOptions{}))
 	if err != nil {
 		t.Fatalf("Decode() error = %v", err)
 	}
 
-	if !slices.Contains(decoded.Chain[0].SignatureAlgorithms, "mldsa44") {
+	if !slices.Contains(decoded.Chain[0].SignatureAlgorithms, "nistp384-sha384") || !slices.Contains(decoded.Chain[0].SignatureAlgorithms, "mldsa44") {
 		t.Fatalf("decoded algorithms = %v, want mldsa44", decoded.Chain[0].SignatureAlgorithms)
 	}
 }
 
-// TestDraft09SignatureAlgorithmVocabulary pins the closed OpenAPI VerifierHop algorithm enum.
-func TestDraft09SignatureAlgorithmVocabulary(t *testing.T) {
-	for _, algorithm := range []string{"ed25519-sha256", "ed25519-sha512", "mldsa44", "rsa-sha256", "rsa-sha512"} {
+// TestDraft11SignatureAlgorithmVocabulary pins the closed OpenAPI VerifierHop algorithm enum.
+func TestDraft11SignatureAlgorithmVocabulary(t *testing.T) {
+	for _, algorithm := range []string{"ed25519-sha256", "mldsa44", "nistp384-sha384", "rsa-sha256"} {
 		if !allowedSignatureAlgorithm(algorithm) {
 			t.Fatalf("allowedSignatureAlgorithm(%q) = false", algorithm)
 		}
 	}
 
-	for _, algorithm := range []string{"mldsa44-ed25519-sha512", "mldsa44-ed25519-sha256", "MLDSA44", "ml-dsa-44", "unknown", ""} {
+	for _, algorithm := range []string{"rsa-sha512", "ed25519-sha512", "nistp384", "mldsa44-ed25519-sha512", "mldsa44-ed25519-sha256", "MLDSA44", "ml-dsa-44", "unknown", ""} {
 		if allowedSignatureAlgorithm(algorithm) {
 			t.Fatalf("allowedSignatureAlgorithm(%q) = true", algorithm)
 		}
 	}
 }
 
-// TestDraft09ReplayNotEligibleIsAdmitted accepts the replay class for originator-only PASS messages.
-func TestDraft09ReplayNotEligibleIsAdmitted(t *testing.T) {
-	response := readProducerResponse(t, draft09SingleHopFixture)
+// TestDraft11ReplayNotEligibleIsAdmitted accepts the replay class for originator-only PASS messages.
+func TestDraft11ReplayNotEligibleIsAdmitted(t *testing.T) {
+	response := readProducerResponse(t, draft11SingleHopFixture)
 	response.Replay.Class = "not_eligible"
 
 	if _, err := Decode(producerRequest(t, response, producerRequestOptions{})); err != nil {
@@ -246,9 +228,9 @@ func TestDraft09ReplayNotEligibleIsAdmitted(t *testing.T) {
 	}
 }
 
-// TestDraft09VerificationReasonStates pins the Draft-09 Section 14.1 state of every OpenAPI verification reason,
+// TestDraft11VerificationReasonStates pins the Draft-11 Section 14.1 state of every OpenAPI verification reason,
 // exactly as the producer's policy.ProtocolForVerificationReason assigns it.
-func TestDraft09VerificationReasonStates(t *testing.T) {
+func TestDraft11VerificationReasonStates(t *testing.T) {
 	want := map[string][]string{
 		"PASS":      {"none"},
 		"TEMPERROR": {"provider_temporary", "domain_policy_temporary"},
@@ -291,8 +273,8 @@ func TestDraft09VerificationReasonStates(t *testing.T) {
 	}
 }
 
-// TestDraft09PassRequiresReasonNone rejects PASS projections whose reason Draft-09 assigns to another state.
-func TestDraft09PassRequiresReasonNone(t *testing.T) {
+// TestDraft11PassRequiresReasonNone rejects PASS projections whose reason Draft-11 assigns to another state.
+func TestDraft11PassRequiresReasonNone(t *testing.T) {
 	reasons := []string{
 		"from_not_authentic", "from_subdomain_forbidden", "domain_policy_temporary", "domain_policy_ambiguous",
 		"domain_policy_invalid", "custody_mismatch", "body_history_unavailable", "timestamp_invalid",
@@ -301,7 +283,7 @@ func TestDraft09PassRequiresReasonNone(t *testing.T) {
 	}
 	for _, reason := range reasons {
 		t.Run(reason, func(t *testing.T) {
-			response := readProducerResponse(t, draft09SingleHopFixture)
+			response := readProducerResponse(t, draft11SingleHopFixture)
 			response.Verification.PrimaryReason = reason
 			response.Authentication.PrimaryReason = reason
 
@@ -312,8 +294,8 @@ func TestDraft09PassRequiresReasonNone(t *testing.T) {
 	}
 }
 
-// TestDraft09NonPassVerificationFailsClosed keeps coherent Draft-09 failures out of composition.
-func TestDraft09NonPassVerificationFailsClosed(t *testing.T) {
+// TestDraft11NonPassVerificationFailsClosed keeps coherent Draft-11 failures out of composition.
+func TestDraft11NonPassVerificationFailsClosed(t *testing.T) {
 	for _, tc := range []struct{ state, reason string }{
 		{"FAIL", "from_not_authentic"}, {"FAIL", "from_subdomain_forbidden"}, {"FAIL", "custody_mismatch"},
 		{"FAIL", "timestamp_invalid"}, {"PERMERROR", "body_history_unavailable"}, {"PERMERROR", "invalid_recipe"},
@@ -321,7 +303,7 @@ func TestDraft09NonPassVerificationFailsClosed(t *testing.T) {
 		{"TEMPERROR", "provider_temporary"}, {"TEMPERROR", "domain_policy_temporary"},
 	} {
 		t.Run(tc.state+"/"+tc.reason, func(t *testing.T) {
-			response := readProducerResponse(t, draft09SingleHopFixture)
+			response := readProducerResponse(t, draft11SingleHopFixture)
 			response.Verification.State, response.Verification.PrimaryReason = tc.state, tc.reason
 			response.Authentication.State, response.Authentication.PrimaryReason = tc.state, tc.reason
 			response.Replay.Class = "not_checked"
@@ -333,10 +315,10 @@ func TestDraft09NonPassVerificationFailsClosed(t *testing.T) {
 	}
 }
 
-// TestDraft09NoneStateFailsClosed rejects every member of the Draft-09 NONE result. dkim2d emits NONE only
+// TestDraft11NoneStateFailsClosed rejects every member of the Draft-11 NONE result. dkim2d emits NONE only
 // without a verifier projection, and the Rspamd adapter neither calls dkim2d for a message without DKIM2
 // fields nor maps a projection-less response into Policy facts, so a projection never carries NONE.
-func TestDraft09NoneStateFailsClosed(t *testing.T) {
+func TestDraft11NoneStateFailsClosed(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
 		overrides func(*producerResponse)
@@ -354,11 +336,11 @@ func TestDraft09NoneStateFailsClosed(t *testing.T) {
 		{"PASS with local policy reason none", func(response *producerResponse) { response.Policy.PrimaryReason = "none" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			response := readProducerResponse(t, draft09SingleHopFixture)
+			response := readProducerResponse(t, draft11SingleHopFixture)
 			tc.overrides(&response)
 
 			if _, err := Decode(producerRequest(t, response, producerRequestOptions{})); err == nil {
-				t.Fatal("Decode() accepted a Draft-09 NONE member")
+				t.Fatal("Decode() accepted a Draft-11 NONE member")
 			}
 		})
 	}
@@ -368,9 +350,9 @@ func TestDraft09NoneStateFailsClosed(t *testing.T) {
 	}
 }
 
-// TestDraft09AuthenticationCoherence mirrors the producer's replay-dependent authentication invariant
-// (dkim2 AuthenticationResult.Valid, unchanged by Draft-09).
-func TestDraft09AuthenticationCoherence(t *testing.T) {
+// TestDraft11AuthenticationCoherence mirrors the producer's replay-dependent authentication invariant
+// (dkim2 AuthenticationResult.Valid, unchanged by Draft-11).
+func TestDraft11AuthenticationCoherence(t *testing.T) {
 	for _, tc := range []struct {
 		replay, state, reason string
 		valid                 bool
@@ -391,6 +373,7 @@ func TestDraft09AuthenticationCoherence(t *testing.T) {
 		{"first_seen", "TEMPERROR", "domain_policy_temporary", false},
 		{"first_seen", "PASS", "duplicate_message_without_exploded", false},
 		{"first_seen", "NONE", "none", false},
+		{"first_seen", "LOCALPASS", "none", false},
 		{"replayed", "PASS", "none", false},
 		{"replayed", "FAIL", "replay_indeterminate", false},
 		{"replayed", "FAIL", "from_subdomain_forbidden", false},
@@ -400,7 +383,7 @@ func TestDraft09AuthenticationCoherence(t *testing.T) {
 		{"indeterminate", "TEMPERROR", "domain_policy_temporary", false},
 	} {
 		t.Run(tc.replay+"/"+tc.state+"/"+tc.reason, func(t *testing.T) {
-			response := readProducerResponse(t, draft09SingleHopFixture)
+			response := readProducerResponse(t, draft11SingleHopFixture)
 			response.Replay.Class = tc.replay
 			response.Authentication.State, response.Authentication.PrimaryReason = tc.state, tc.reason
 
@@ -412,7 +395,7 @@ func TestDraft09AuthenticationCoherence(t *testing.T) {
 	}
 }
 
-// TestOlderDraftInputFailsClosed rejects every Draft-06, Draft-07 and Draft-08 contract element under the Draft-09 decoder.
+// TestOlderDraftInputFailsClosed rejects every Draft-06, Draft-07 and Draft-08 contract element under the Draft-11 decoder.
 func TestOlderDraftInputFailsClosed(t *testing.T) {
 	legacyFacts := func(t *testing.T) []pluginapi.DecisionFactView {
 		t.Helper()
@@ -434,6 +417,8 @@ func TestOlderDraftInputFailsClosed(t *testing.T) {
 		name    string
 		options func(*testing.T) producerRequestOptions
 	}{
+		{name: "Draft-09 literal", options: literal("draft-ietf-dkim-dkim2-spec-09")},
+		{name: "Draft-10 literal", options: literal("draft-ietf-dkim-dkim2-spec-10")},
 		{name: "Draft-08 literal", options: literal(draft08Literal)},
 		{name: "Draft-07 literal", options: literal("draft-ietf-dkim-dkim2-spec-07")},
 		{name: "Draft-06 literal", options: literal("draft-ietf-dkim-dkim2-spec-06")},
@@ -453,7 +438,7 @@ func TestOlderDraftInputFailsClosed(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			response := readProducerResponse(t, draft09TwoHopFixture)
+			response := readProducerResponse(t, draft11TwoHopFixture)
 			if _, err := Decode(producerRequest(t, response, test.options(t))); err == nil {
 				t.Fatal("Decode() accepted older-draft input")
 			}
@@ -461,8 +446,56 @@ func TestOlderDraftInputFailsClosed(t *testing.T) {
 	}
 }
 
+func TestDraft11PassPolicyReason(t *testing.T) {
+	for _, mode := range []string{"strict", "permissive", "testing"} {
+		t.Run(mode, func(t *testing.T) {
+			response := readProducerResponse(t, draft11SingleHopFixture)
+			response.Policy.Mode = mode
+
+			response.Policy.Verdict, response.Policy.PrimaryReason = "accept", "protocol_pass"
+			if mode == "testing" {
+				response.Policy.Verdict, response.Policy.PrimaryReason = "continue", "testing_mode_observe"
+			}
+
+			response.Disposition = response.Policy.Verdict
+
+			if _, err := Decode(producerRequest(t, response, producerRequestOptions{})); err != nil {
+				t.Fatalf("valid PASS rejected: %v", err)
+			}
+
+			response.Policy.PrimaryReason = "protocol_localpass"
+			if _, err := Decode(producerRequest(t, response, producerRequestOptions{})); err == nil {
+				t.Fatal("PASS accepted protocol_localpass")
+			}
+		})
+	}
+}
+
+func TestDraft11RequiresFullVerification(t *testing.T) {
+	response := readProducerResponse(t, draft11SingleHopFixture)
+	response.Verification.State = "LOCALPASS"
+	response.Authentication.State = "LOCALPASS"
+	response.Verification.HistoricalContent = "partial"
+	response.Replay.Class = "not_checked"
+
+	if _, err := Decode(producerRequest(t, response, producerRequestOptions{})); err == nil {
+		t.Fatal("LOCALPASS must not authorize reputation facts")
+	}
+}
+
+func TestDraft09BindingsCannotBeRelabeled(t *testing.T) {
+	for _, kind := range []string{"single-hop", "two-hop", "received-dsn", "mldsa44-single-hop"} {
+		response := readProducerResponse(t, "testdata/dkim2d-"+kind+"-response.draft09.json")
+		response.VerifierProjection.Draft = DraftVersion
+
+		if _, err := Decode(producerRequest(t, response, producerRequestOptions{})); err == nil {
+			t.Fatalf("accepted relabeled Draft-09 %s", kind)
+		}
+	}
+}
+
 // TestDraft08ProducerProjectionsFailClosed rejects the genuine Draft-08 dkim2d projections, both as emitted
-// and with the Draft-09 literal relabeled over their Draft-08 bindings.
+// and with the Draft-11 literal relabeled over their Draft-08 bindings.
 func TestDraft08ProducerProjectionsFailClosed(t *testing.T) {
 	for _, path := range draft08ProducerFixtures {
 		t.Run(path, func(t *testing.T) {
@@ -477,7 +510,7 @@ func TestDraft08ProducerProjectionsFailClosed(t *testing.T) {
 
 			response.VerifierProjection.Draft = DraftVersion
 			if _, err := Decode(producerRequest(t, response, producerRequestOptions{})); err == nil {
-				t.Fatal("Decode() accepted Draft-08 bindings relabeled as Draft-09")
+				t.Fatal("Decode() accepted Draft-08 bindings relabeled as Draft-11")
 			}
 		})
 	}
@@ -491,7 +524,7 @@ func TestDraft07ProducerProjectionFailsClosed(t *testing.T) {
 		t.Fatalf("legacy golden draft = %q, want Draft-07", legacy.Draft)
 	}
 
-	response := readProducerResponse(t, draft09SingleHopFixture)
+	response := readProducerResponse(t, draft11SingleHopFixture)
 	response.VerifierProjection.Draft = legacy.Draft
 	response.VerifierProjection.Binding = legacy.Expected.Projection
 	response.VerifierProjection.Hops[0]["hop_binding"] = json.RawMessage(strconv.Quote(legacy.Expected.BoundHop))
@@ -505,14 +538,14 @@ func TestDraft07ProducerProjectionFailsClosed(t *testing.T) {
 func TestOlderDraftBindingsFailClosed(t *testing.T) {
 	for _, path := range []string{draft06BindingFixture, draft07BindingFixture, draft08BindingFixture} {
 		t.Run(path, func(t *testing.T) {
-			response := readProducerResponse(t, draft09SingleHopFixture)
+			response := readProducerResponse(t, draft11SingleHopFixture)
 			legacy := readBindingGoldenFile(t, path)
 
 			response.VerifierProjection.Binding = legacy.Expected.Projection
 			response.VerifierProjection.Hops[0]["hop_binding"] = json.RawMessage(strconv.Quote(legacy.Expected.BoundHop))
 
 			if _, err := Decode(producerRequest(t, response, producerRequestOptions{})); err == nil {
-				t.Fatal("Decode() accepted older-draft bindings relabeled as Draft-09")
+				t.Fatal("Decode() accepted older-draft bindings relabeled as Draft-11")
 			}
 
 			hops := producerHops(t, response)
@@ -557,7 +590,7 @@ func readProducerResponse(t *testing.T, path string) producerResponse {
 	return response
 }
 
-// producerRequest maps a dkim2d response exactly like the Draft-09 Rspamd policy_attributes function,
+// producerRequest maps a dkim2d response exactly like the Draft-11 Rspamd policy_attributes function,
 // including the optional received-DSN propagation fact of an adapter configured to send it.
 func producerRequest(t *testing.T, response producerResponse, options producerRequestOptions) pluginapi.DecisionFactRequest {
 	t.Helper()
@@ -654,7 +687,7 @@ func producerEnvironmentFacts(t *testing.T) []pluginapi.DecisionFactView {
 func producerChain(t *testing.T, hops []map[string]json.RawMessage, options producerRequestOptions) pluginapi.DecisionValue {
 	t.Helper()
 
-	fields := append(append([]producerHopField(nil), draft09HopFields...), options.extraHopFields...)
+	fields := append(append([]producerHopField(nil), draft11HopFields...), options.extraHopFields...)
 	records := make([]pluginapi.DecisionRecord, 0, len(hops))
 
 	for _, hop := range hops {

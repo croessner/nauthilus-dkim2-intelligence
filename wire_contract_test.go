@@ -111,13 +111,13 @@ func TestTrackedPolicyRequestRequiresUsableEvidenceFromDecisionService(t *testin
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			assertTrackedPolicyEvidenceDenied(t, test.request(t))
+			assertTrackedPolicyEvidenceDenied(t, test.request(t), test.name == "current projection")
 		})
 	}
 }
 
 // assertTrackedPolicyEvidenceDenied exercises admission, the native provider, and the shipped policy as one decision path.
-func assertTrackedPolicyEvidenceDenied(t *testing.T, dto management.PolicyDecisionRequest) {
+func assertTrackedPolicyEvidenceDenied(t *testing.T, dto management.PolicyDecisionRequest, invalidScope bool) {
 	t.Helper()
 
 	ctx := context.Background()
@@ -144,6 +144,14 @@ func assertTrackedPolicyEvidenceDenied(t *testing.T, dto management.PolicyDecisi
 	})
 	if err != nil {
 		t.Fatalf("DecisionService.Evaluate() error = %v", err)
+	}
+
+	if invalidScope {
+		if string(response.Effect()) != "indeterminate" || string(response.Status().Code()) != "provider_unavailable" {
+			t.Fatalf("invalid scope returned %q/%q", response.Effect(), response.Status().Code())
+		}
+
+		return
 	}
 
 	if response.Effect() != decision.EffectDeny || response.Policy().Rule() != "deny_unusable_reputation" {

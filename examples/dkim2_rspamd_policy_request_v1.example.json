@@ -12,13 +12,13 @@
         "string": "dkim2.verifier-projection.v1"
       },
       "dkim2.draft": {
-        "string": "draft-ietf-dkim-dkim2-spec-09"
+        "string": "draft-ietf-dkim-dkim2-spec-11"
       },
       "dkim2.projection_binding_algorithm": {
         "string": "sha-256"
       },
       "dkim2.projection_binding": {
-        "bytes": "diV7K+K/k7d95HfUZyOEnCVpy+VmM4gvgMr+AgE8LEs="
+        "bytes": "n7ix6EyjfnSp/nFytHuZhljAqztnAKkw8CHcsuB4rc0="
       },
       "dkim2.verification_state": {
         "string": "PASS"
@@ -87,7 +87,7 @@
               {
                 "name": "hop_binding",
                 "value": {
-                  "bytes": "RrGPdmkRhQBRWPfcE6B94JK+/AE5MtJYrnkPREfUTww="
+                  "bytes": "vNhn+2vefnCJ8BR9g47iRtcv206pYVDvlOgZ16vg46c="
                 }
               },
               {

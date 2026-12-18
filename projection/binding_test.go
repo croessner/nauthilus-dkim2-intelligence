@@ -43,8 +43,7 @@ type bindingGolden struct {
 	} `json:"expected"`
 }
 
-// TestBindingMatchesDKIM2ProducerGolden recomputes the Draft-09 producer vector byte for byte.
-// The golden is a verbatim copy of the dkim2 testdata/reference/verifier-projection-v1-binding.json.
+// TestBindingMatchesDKIM2ProducerGolden checks locally reframed Draft-11 bindings.
 func TestBindingMatchesDKIM2ProducerGolden(t *testing.T) {
 	fixture := readBindingGolden(t)
 	if fixture.Draft != DraftVersion {

@@ -8,7 +8,7 @@ an external native Go plugin.
 - Plugin module and config name: `dkim2_intelligence`
 - Artifact: `dkim2-intelligence.so` (+ `.sha256`, `.minisig`, `.provenance`)
 - Policy component: `dkim2/plugin.dkim2_intelligence.assessment`
-- Supported DKIM2 protocol: `draft-ietf-dkim-dkim2-spec-09` with the
+- Supported DKIM2 protocol: `draft-ietf-dkim-dkim2-spec-11` with the
   `dkim2.verifier-projection.v1` projection (Draft-06, Draft-07 and Draft-08
   input is rejected)
 - License: GPL-3.0-or-later (see [LICENSE](LICENSE)); the code is derived from
@@ -52,6 +52,7 @@ artifact built for another host identity.
 
 | Plugin | DKIM2 draft | Built and tested against |
 |--------|-------------|--------------------------|
+| 0.5.0 | `draft-ietf-dkim-dkim2-spec-11` | Rebuild for the exact host commit and PGO profile |
 | 0.4.0 | `draft-ietf-dkim-dkim2-spec-09` | Nauthilus `v4.0.2` (default `CORE_REF`) |
 | 0.3.0 | `draft-ietf-dkim-dkim2-spec-08` | Nauthilus `v4.0.2` |
 | 0.2.0 | `draft-ietf-dkim-dkim2-spec-07` | Nauthilus `v4.0.2` |
